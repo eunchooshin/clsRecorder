@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CLS Voice Recorder</title>
+
+    <link rel="icon" type="image/x-icon" href="/images/icons/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/apple-icon-180x180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#00923f">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="config.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'Pretendard', -apple-system, sans-serif;
+            text-align: center;
+            background: linear-gradient(160deg, #f0fdf4 0%, #f8f9fa 40%, #ecfdf5 100%);
+            min-height: 100vh;
+            touch-action: manipulation;
+            color: #1a1a2e;
+            overflow: hidden;
+        }
+
+        /* === Header === */
+        header {
+            background: linear-gradient(135deg, #00923f 0%, #00b34a 50%, #85c226 100%);
+            color: white;
+            padding: 14px 24px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            box-shadow: 0 4px 20px rgba(0, 146, 63, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        header::after {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 60%);
+            pointer-events: none;
+        }
+        .header-inner {
+            display: flex;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+        .header-logo {
+            position: absolute;
+            left: 0;
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            object-fit: contain;
+            background: white;
+            padding: 2px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+        .header-title {
+            flex: 1;
+            text-align: center;
+        }
+
+        /* === Main Container === */
+        .container {
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 20px 20px 60px;
+            height: calc(100vh - 64px);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 15vh;
+        }
+
+        /* === Record Button === */
+        .record-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .record-ring {
+            position: absolute;
+            top: -12px; left: -12px; right: -12px; bottom: -12px;
+            border-radius: 50%;
+            border: 3px solid rgba(230, 57, 70, 0.15);
+            transition: all 0.15s ease;
+        }
+        .record-ring.active {
+            border-color: rgba(230, 57, 70, 0.4);
+            animation: ring-pulse 2s infinite;
+        }
+        @keyframes ring-pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.12); opacity: 0.5; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        #recordBtn {
+            position: relative;
+            background: linear-gradient(145deg, #e63946, #d62839);
+            border: none;
+            border-radius: 50%;
+            width: 140px; height: 140px;
+            color: white;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 30px rgba(230, 57, 70, 0.35), inset 0 -3px 8px rgba(0,0,0,0.15);
+            -webkit-tap-highlight-color: transparent;
+            transition: all 0.1s ease;
+            letter-spacing: -0.3px;
+            z-index: 1;
+        }
+        #recordBtn:active {
+            transform: scale(0.95);
+            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.3);
+        }
+        #recordBtn.recording {
+            background: linear-gradient(145deg, #c1121f, #a4161a);
+            animation: btn-pulse 1.8s infinite;
+        }
+        @keyframes btn-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+
+        /* === Timer === */
+        #timerDisplay {
+            margin-top: 24px;
+            font-size: 32px;
+            font-weight: 700;
+            color: #1a1a2e;
+            letter-spacing: 2px;
+            font-variant-numeric: tabular-nums;
+            opacity: 0;
+            transition: opacity 0.1s ease;
+        }
+        #timerDisplay.visible { opacity: 1; }
+
+        /* === Status === */
+        #statusText {
+            margin-bottom: 24px;
+            font-size: 15px;
+            color: #6b7280;
+            font-weight: 500;
+            letter-spacing: -0.2px;
+            line-height: 1.5;
+        }
+
+        /* === Save Section (Glass Card) === */
+        #saveSection {
+            display: none;
+            width: 100%;
+            margin-top: 36px;
+            padding: 28px 24px;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+            text-align: left;
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+        .card-subtitle {
+            font-size: 13px;
+            color: #9ca3af;
+            margin-bottom: 20px;
+        }
+
+        /* === Input === */
+        .input-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .input-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 8px;
+        }
+        .input-field-group {
+            display: flex;
+            align-items: center;
+            background: #f9fafb;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 4px;
+            transition: border-color 0.1s ease, box-shadow 0.1s ease;
+        }
+        .input-field-group:focus-within {
+            border-color: #00923f;
+            box-shadow: 0 0 0 4px rgba(0, 146, 63, 0.1);
+        }
+        #timestampDisplay {
+            font-weight: 600;
+            color: #9ca3af;
+            font-size: 14px;
+            padding: 10px 4px 10px 12px;
+            white-space: nowrap;
+        }
+        #studentName {
+            flex: 1;
+            padding: 10px 12px;
+            font-size: 16px;
+            border: none;
+            background: transparent;
+            outline: none;
+            font-weight: 600;
+            color: #1a1a2e;
+            font-family: inherit;
+        }
+        #studentName::placeholder { color: #d1d5db; font-weight: 500; }
+
+        /* === Action Button === */
+        #actionBtn {
+            width: 100%;
+            background: linear-gradient(135deg, #00923f 0%, #00b34a 100%);
+            color: white;
+            padding: 16px 24px;
+            border: none;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0, 146, 63, 0.25);
+            -webkit-tap-highlight-color: transparent;
+            transition: all 0.1s ease;
+            letter-spacing: -0.2px;
+            font-family: inherit;
+        }
+        #actionBtn:active {
+            transform: scale(0.98);
+            box-shadow: 0 2px 8px rgba(0, 146, 63, 0.2);
+        }
+        #actionBtn:disabled {
+            background: #d1d5db;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .save-hint {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #9ca3af;
+            text-align: center;
+        }
+
+        /* === Waveform Animation === */
+        .waveform {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            height: 40px;
+            margin-top: 20px;
+            opacity: 0;
+            transition: opacity 0.1s ease;
+        }
+        .waveform.active { opacity: 1; }
+        .wave-bar {
+            width: 4px;
+            background: linear-gradient(to top, #00923f, #85c226);
+            border-radius: 4px;
+            animation: wave 1.2s ease-in-out infinite;
+        }
+        .wave-bar:nth-child(1) { height: 12px; animation-delay: 0s; }
+        .wave-bar:nth-child(2) { height: 20px; animation-delay: 0.1s; }
+        .wave-bar:nth-child(3) { height: 28px; animation-delay: 0.2s; }
+        .wave-bar:nth-child(4) { height: 16px; animation-delay: 0.3s; }
+        .wave-bar:nth-child(5) { height: 24px; animation-delay: 0.4s; }
+        .wave-bar:nth-child(6) { height: 12px; animation-delay: 0.5s; }
+        .wave-bar:nth-child(7) { height: 20px; animation-delay: 0.6s; }
+        @keyframes wave {
+            0%, 100% { transform: scaleY(0.5); }
+            50% { transform: scaleY(1.3); }
+        }
+
+        /* === Footer === */
+        .footer {
+            padding-top: 40px;
+            font-size: 11px;
+            color: #d1d5db;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-inner">
+            <img src="/images/icons/favicon-32x32.png" alt="CLS" class="header-logo">
+            <span class="header-title">녹음기</span>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="statusText">버튼을 눌러 과제 녹음을 시작하세요.</div>
+
+        <div class="record-wrapper">
+            <div class="record-ring" id="recordRing"></div>
+            <button id="recordBtn">녹음 시작</button>
+        </div>
+
+        <div class="waveform" id="waveform">
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+        </div>
+
+        <div id="timerDisplay">00:00</div>
+
+        <div id="saveSection">
+            <div class="card-title">녹음이 완료되었습니다.</div>
+            <div class="card-subtitle">이름을 입력하고 제출하세요.</div>
+
+            <div class="input-wrapper">
+                <label class="input-label">파일 이름</label>
+                <div class="input-field-group">
+                    <span id="timestampDisplay"></span>
+                    <input type="text" id="studentName" placeholder="이름 입력" autocomplete="off">
+                </div>
+            </div>
+
+            <button id="actionBtn">저장 및 공유하기</button>
+            <div class="save-hint">공유하지 않아도 기기에 자동 저장됩니다.</div>
+        </div>
+
+        <div class="footer">Communicative Language School</div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+        let currentTimestamp = "";
+        let sttText = "";
+        let sttReady = false;
+        let recordedMimeType = "";
+        let recordStartTime = null;
+        let recordingDuration = "";
+        let timerInterval = null;
+
+        const recordBtn = document.getElementById('recordBtn');
+        const statusText = document.getElementById('statusText');
+        const saveSection = document.getElementById('saveSection');
+        const timestampDisplay = document.getElementById('timestampDisplay');
+        const studentNameInput = document.getElementById('studentName');
+        const actionBtn = document.getElementById('actionBtn');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const waveform = document.getElementById('waveform');
+        const recordRing = document.getElementById('recordRing');
+
+        recordBtn.addEventListener('click', async () => {
+            if (!isRecording) { await startRecording(); } else { stopRecording(); }
+        });
+
+        function updateTimer() {
+            if (!recordStartTime) return;
+            const elapsed = Math.floor((Date.now() - recordStartTime) / 1000);
+            const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+            const secs = String(elapsed % 60).padStart(2, '0');
+            timerDisplay.textContent = `${mins}:${secs}`;
+        }
+
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                const mimeTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+                let selectedMime = '';
+                for (const mime of mimeTypes) {
+                    if (MediaRecorder.isTypeSupported(mime)) {
+                        selectedMime = mime;
+                        break;
+                    }
+                }
+                recordedMimeType = selectedMime || 'audio/webm';
+
+                mediaRecorder = new MediaRecorder(stream, selectedMime ? { mimeType: selectedMime } : {});
+
+                mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
+                mediaRecorder.onstop = () => {
+                    stream.getTracks().forEach(track => track.stop());
+                    generateTimestamp();
+                    saveSection.style.display = 'block';
+                    document.querySelector('.record-wrapper').style.display = 'none';
+                    waveform.classList.remove('active');
+                    timerDisplay.classList.remove('visible');
+                    statusText.innerText = "";
+                    transcribeAudio();
+                };
+
+                audioChunks = [];
+                sttText = "";
+                sttReady = false;
+                isRecording = true;
+
+                mediaRecorder.start();
+                recordStartTime = Date.now();
+                timerInterval = setInterval(updateTimer, 1000);
+
+                recordBtn.innerText = '녹음 정지';
+                recordBtn.classList.add('recording');
+                recordRing.classList.add('active');
+                waveform.classList.add('active');
+                timerDisplay.textContent = '00:00';
+                timerDisplay.classList.add('visible');
+                statusText.innerText = "녹음 중... 완료하려면 버튼을 다시 누르세요.";
+                saveSection.style.display = 'none';
+
+            } catch (err) {
+                alert("마이크 권한이 필요합니다. 설정에서 허용해주세요.");
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+
+            if (recordStartTime) {
+                const elapsed = Math.floor((Date.now() - recordStartTime) / 1000);
+                const mins = Math.floor(elapsed / 60);
+                const secs = elapsed % 60;
+                recordingDuration = `${mins}분 ${String(secs).padStart(2, '0')}초`;
+            }
+
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+            }
+
+            recordBtn.innerText = '녹음 시작';
+            recordBtn.classList.remove('recording');
+            recordRing.classList.remove('active');
+        }
+
+        let sttPromise = null;
+
+        function transcribeAudio() {
+            // STT를 백그라운드에서 처리 — 버튼을 막지 않음
+            sttPromise = (async () => {
+                try {
+                    const audioBlob = new Blob(audioChunks, { type: recordedMimeType });
+                    const base64 = await blobToBase64(audioBlob);
+
+                    const response = await fetch("/.netlify/functions/transcribe", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            audioBase64: base64,
+                            mimeType: recordedMimeType
+                        })
+                    });
+
+                    if (response.ok) {
+                        const result = await response.json();
+                        sttText = result.text || "";
+                    } else {
+                        console.error("STT 서버 오류:", response.status);
+                        sttText = "";
+                    }
+                } catch (err) {
+                    console.error("STT 요청 실패:", err);
+                    sttText = "";
+                }
+                sttReady = true;
+            })();
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const base64 = reader.result.split(',')[1];
+                    resolve(base64);
+                };
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        function generateTimestamp() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            currentTimestamp = `${year}${month}${day}_${hours}${minutes}_`;
+            timestampDisplay.innerText = currentTimestamp;
+        }
+
+        actionBtn.addEventListener('click', async () => {
+            const name = studentNameInput.value.trim();
+            if (!name) { alert("학생 이름을 입력해주세요!"); studentNameInput.focus(); return; }
+
+            const fileName = `${currentTimestamp}${name}.mp3`;
+            const audioBlob = new Blob(audioChunks, { type: 'audio/mpeg' });
+
+            // STT가 아직 진행 중이면 완료될 때까지 대기
+            if (sttPromise && !sttReady) {
+                await sttPromise;
+            }
+
+            if (typeof MY_GOOGLE_SHEET_URL !== 'undefined' && MY_GOOGLE_SHEET_URL !== "") {
+                fetch(MY_GOOGLE_SHEET_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: new URLSearchParams({
+                        "timestamp": currentTimestamp,
+                        "name": name,
+                        "duration": recordingDuration,
+                        "sttText": sttText.trim() !== "" ? sttText : "(음성 인식 결과 없음)"
+                    })
+                }).catch(error => console.error("시트 전송 에러:", error));
+            }
+
+            const audioUrl = URL.createObjectURL(audioBlob);
+            const downloadLink = document.createElement('a');
+            downloadLink.href = audioUrl;
+            downloadLink.download = fileName;
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            document.body.removeChild(downloadLink);
+
+            const audioFile = new File([audioBlob], fileName, { type: 'audio/mpeg' });
+            const shareData = {
+                title: `${name} 학생 스피킹 과제`,
+                text: `${name} 학생의 스피킹 과제입니다.`,
+                files: [audioFile]
+            };
+
+            if (navigator.canShare && navigator.canShare({ files: [audioFile] })) {
+                try { await navigator.share(shareData); resetApp(); } catch (err) { resetApp(); }
+            } else {
+                alert("기기 저장이 완료되었습니다.");
+                resetApp();
+            }
+        });
+
+        function resetApp() {
+            studentNameInput.value = "";
+            saveSection.style.display = 'none';
+            document.querySelector('.record-wrapper').style.display = 'inline-block';
+            statusText.innerText = "버튼을 눌러 과제 녹음을 시작하세요.";
+            timerDisplay.textContent = '00:00';
+            timerDisplay.classList.remove('visible');
+            sttText = "";
+            sttReady = false;
+        }
+    </script>
+</body>
+</html>

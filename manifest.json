@@ -1,0 +1,21 @@
+{
+  "name": "CLS 녹음기",
+  "short_name": "CLS 녹음기",
+  "description": "광고 없는 녹음기를 위해 CLS에서 직접 만들었습니다",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f9fa",
+  "theme_color": "#00923f",
+  "icons": [
+    {
+      "src": "/images/icons/android-icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/icons/android-icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
