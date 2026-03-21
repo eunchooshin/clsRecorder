@@ -40,31 +40,20 @@ exports.handler = async (event) => {
               : mimeType === "audio/mp4" ? "m4a"
               : "webm";
 
-    // Build multipart/form-data
-    const boundary = "----FormBoundary" + Date.now().toString(36);
-
-    const beforeFile = Buffer.from(
-      `--${boundary}\r\n` +
-      `Content-Disposition: form-data; name="file"; filename="audio.${ext}"\r\n` +
-      `Content-Type: ${mimeType || "audio/webm"}\r\n\r\n`
-    );
-
-    const afterFile = Buffer.from(
-      `\r\n--${boundary}\r\n` +
-      `Content-Disposition: form-data; name="model"\r\n\r\n` +
-      `whisper-large-v3\r\n` +
-      `--${boundary}--\r\n`
-    );
-
-    const formBody = Buffer.concat([beforeFile, audioBuffer, afterFile]);
+    // Use native FormData (Node.js 18+)
+    const formData = new FormData();
+    const audioBlob = new Blob([audioBuffer], { type: mimeType || "audio/webm" });
+    formData.append("file", audioBlob, `audio.${ext}`);
+    formData.append("model", "whisper-large-v3");
+    formData.append("response_format", "verbose_json");
+    formData.append("temperature", "0");
 
     const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${GROQ_API_KEY}`,
-        "Content-Type": `multipart/form-data; boundary=${boundary}`,
       },
-      body: formBody,
+      body: formData,
     });
 
     if (!response.ok) {
@@ -78,11 +67,12 @@ exports.handler = async (event) => {
     }
 
     const result = await response.json();
+    console.log("Whisper detected language:", result.language, "text:", result.text);
 
     return {
       statusCode: 200,
       headers,
-      body: JSON.stringify({ text: result.text || "" }),
+      body: JSON.stringify({ text: result.text || "", language: result.language || "" }),
     };
   } catch (err) {
     console.error("Transcription error:", err);
